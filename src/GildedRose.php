@@ -6,6 +6,9 @@ namespace GildedRose;
 
 final class GildedRose
 {
+    private const QUALITY_MAX = 50;
+    private const QUALITY_MIN = 0;
+
     /**
      * @param Item[] $items
      */
@@ -17,51 +20,65 @@ final class GildedRose
     public function updateQuality(): void
     {
         foreach ($this->items as $item) {
-            if ($item->name != 'Aged Brie' and $item->name != 'Backstage passes to a TAFKAL80ETC concert') {
-                if ($item->quality > 0) {
-                    if ($item->name != 'Sulfuras, Hand of Ragnaros') {
-                        $item->quality = $item->quality - 1;
-                    }
-                }
-            } else {
-                if ($item->quality < 50) {
-                    $item->quality = $item->quality + 1;
-                    if ($item->name == 'Backstage passes to a TAFKAL80ETC concert') {
-                        if ($item->sellIn < 11) {
-                            if ($item->quality < 50) {
-                                $item->quality = $item->quality + 1;
-                            }
-                        }
-                        if ($item->sellIn < 6) {
-                            if ($item->quality < 50) {
-                                $item->quality = $item->quality + 1;
-                            }
-                        }
-                    }
-                }
-            }
+            $item->sellIn -= 1;
+            switch (true) {
+                case str_contains($item->name, 'Aged Brie'):
+                    // Aged Brie logic
+                    $item->quality = $this->defaultUpdateQuality($item,1);
+                    break;
 
-            if ($item->name != 'Sulfuras, Hand of Ragnaros') {
-                $item->sellIn = $item->sellIn - 1;
-            }
+                case str_contains($item->name, 'Sulfuras'):
+                    // Sulfuras never changes
+                    break;
 
-            if ($item->sellIn < 0) {
-                if ($item->name != 'Aged Brie') {
-                    if ($item->name != 'Backstage passes to a TAFKAL80ETC concert') {
-                        if ($item->quality > 0) {
-                            if ($item->name != 'Sulfuras, Hand of Ragnaros') {
-                                $item->quality = $item->quality - 1;
-                            }
-                        }
-                    } else {
-                        $item->quality = $item->quality - $item->quality;
-                    }
-                } else {
-                    if ($item->quality < 50) {
-                        $item->quality = $item->quality + 1;
-                    }
-                }
+                case str_contains($item->name, 'Backstage passes'):
+                    // Backstage passes logic
+                    $item->quality = $this->backStageUpdateQuality($item);
+                    break;
+
+                case str_contains($item->name, 'Conjured'):
+                    // Conjured items degrade twice as fast
+                    $item->quality = $this->defaultUpdateQuality($item, -2);
+                    break;
+
+                default:
+                    // Normal items
+                    $item->quality = $this->defaultUpdateQuality($item);
+                    break;
             }
         }
+    }
+    private function backStageUpdateQuality($item): int 
+    {   
+        if ($item->sellIn < 0) {
+            return self::QUALITY_MIN; // Quality drops to 0 after concert
+        }
+        
+        $valueAdjustment = match (true) {
+            $item->sellIn <= 5 => 3,
+            $item->sellIn <= 10 => 2,
+            default => 1,
+        };
+        
+        return $this->applyQualityLimits($item->quality + $valueAdjustment);
+    }
+
+    private function defaultUpdateQuality($item, $valueAdjustment = -1): int 
+    {   
+        if($valueAdjustment < 0 && $item->sellIn < 0) {
+            $valueAdjustment *= 2;
+        }
+        return $this->applyQualityLimits(quality: $item->quality + $valueAdjustment);
+    }
+
+    private function applyQualityLimits(int $quality): int
+    {
+        if ($quality < self::QUALITY_MIN) {
+            return self::QUALITY_MIN;
+        }
+        if ($quality > self::QUALITY_MAX) {
+            return self::QUALITY_MAX;
+        }
+        return $quality;
     }
 }
